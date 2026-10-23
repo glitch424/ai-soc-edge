@@ -116,38 +116,30 @@ def main():
     for label, count in sorted(classifications.items()):
         print(f"    {label}: {count}")
 
-    # Check detection accuracy against ground truth
-    print(f"\n  --- Detection Accuracy (SYNTHETIC DATA ONLY) ---")
-    true_positives = 0
-    false_negatives = 0
-    false_positives = 0
-    true_negatives = 0
-    for record, event in all_events:
-        is_attack = record["is_attack"] == 1
-        detected = event.forwarded
-        if is_attack and detected:
-            true_positives += 1
-        elif is_attack and not detected:
-            false_negatives += 1
-        elif not is_attack and detected:
-            false_positives += 1
-        else:
-            true_negatives += 1
+    # Check classifier diagnostics and gateway routing against ground truth
+    print(f"\n  --- Classifier Diagnostic Performance (SYNTHETIC DATA ONLY) ---")
+    clf_tp = sum(1 for r, e in all_events if r["is_attack"] == 1 and e.classification == Classification.SUSPICIOUS)
+    clf_tn = sum(1 for r, e in all_events if r["is_attack"] == 0 and e.classification == Classification.BENIGN)
+    clf_fp = sum(1 for r, e in all_events if r["is_attack"] == 0 and e.classification == Classification.SUSPICIOUS)
+    clf_fn = sum(1 for r, e in all_events if r["is_attack"] == 1 and e.classification == Classification.BENIGN)
+    clf_prec = clf_tp / (clf_tp + clf_fp) if (clf_tp + clf_fp) > 0 else 0.0
+    clf_rec = clf_tp / (clf_tp + clf_fn) if (clf_tp + clf_fn) > 0 else 0.0
+    clf_acc = (clf_tp + clf_tn) / len(all_events) if all_events else 0.0
+    print(f"  Confusion Matrix: TN={clf_tn}, FP={clf_fp}, FN={clf_fn}, TP={clf_tp}")
+    print(f"  Accuracy:  {clf_acc:.2%}")
+    print(f"  Precision: {clf_prec:.2%}")
+    print(f"  Recall:    {clf_rec:.2%}")
 
-    print(f"  True Positives:  {true_positives}")
-    print(f"  True Negatives:  {true_negatives}")
-    print(f"  False Positives: {false_positives}")
-    print(f"  False Negatives: {false_negatives}")
-    total = len(all_events)
-    if total > 0:
-        accuracy = (true_positives + true_negatives) / total
-        print(f"  Accuracy: {accuracy:.2%}")
-    if (true_positives + false_positives) > 0:
-        precision = true_positives / (true_positives + false_positives)
-        print(f"  Precision: {precision:.2%}")
-    if (true_positives + false_negatives) > 0:
-        recall = true_positives / (true_positives + false_negatives)
-        print(f"  Recall: {recall:.2%}")
+    print(f"\n  --- Gateway Routing Performance (Policy P2) ---")
+    atk_fwd = sum(1 for r, e in all_events if r["is_attack"] == 1 and e.forwarded)
+    atk_miss = sum(1 for r, e in all_events if r["is_attack"] == 1 and not e.forwarded)
+    ben_filt = sum(1 for r, e in all_events if r["is_attack"] == 0 and not e.forwarded)
+    ben_fwd = sum(1 for r, e in all_events if r["is_attack"] == 0 and e.forwarded)
+    ben_filt_rate = ben_filt / n_actual_benign if n_actual_benign > 0 else 0.0
+    atk_miss_rate = atk_miss / n_actual_attack if n_actual_attack > 0 else 0.0
+    print(f"  Benign Filter Rate (Reduction): {ben_filt_rate:.2%} ({ben_filt}/{n_actual_benign})")
+    print(f"  Attack Miss Rate (Safety):       {atk_miss_rate:.2%} ({atk_miss}/{n_actual_attack})")
+    print(f"  False Alarms Forwarded:          {ben_fwd}")
 
     # ===================================================================
     # STAGE 4: Forward events to Correlation Engine (C2)
@@ -194,12 +186,19 @@ def main():
             "forwarded": stats["forwarded"],
             "filtered": stats["filtered"],
             "uncertain": stats["uncertain"],
-            "detection": {
-                "true_positives": true_positives,
-                "true_negatives": true_negatives,
-                "false_positives": false_positives,
-                "false_negatives": false_negatives,
+            "classifier_diagnostics": {
+                "true_positives": clf_tp,
+                "true_negatives": clf_tn,
+                "false_positives": clf_fp,
+                "false_negatives": clf_fn,
+                "precision": clf_prec,
+                "recall": clf_rec,
                 "note": "SYNTHETIC DATA ONLY",
+            },
+            "gateway_routing": {
+                "benign_filter_rate": ben_filt_rate,
+                "attack_miss_rate": atk_miss_rate,
+                "false_alarms_forwarded": ben_fwd,
             },
         },
         "incidents": [

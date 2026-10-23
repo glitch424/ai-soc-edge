@@ -40,7 +40,9 @@ Synthetic Telemetry -> C1 Edge Classification -> Forwarding Decision
 Major Project/
 ├── docs/
 │   ├── 01_architecture.md          # Full system architecture
-│   └── 02_first_review_scope.md    # First milestone scope
+│   ├── 02_first_review_scope.md    # First milestone scope
+│   ├── 03_first_review_report.md   # Baseline audit & evaluation report
+│   └── evaluation_results.json     # Raw benchmark metrics
 ├── src/
 │   ├── common/
 │   │   └── schemas.py              # Pydantic data contracts
@@ -50,13 +52,14 @@ Major Project/
 │   │   ├── classifier.py           # Decision Tree classifier
 │   │   └── gateway.py              # Edge gateway orchestration
 │   └── correlation/
-│       ├── engine.py               # Correlation engine
+│       ├── engine.py               # Correlation engine with deduplication
 │       └── risk.py                 # Risk scoring
 ├── tests/
 │   ├── test_edge.py                # 14 tests for C1
-│   └── test_correlation.py         # 13 tests for C2
+│   └── test_correlation.py         # 16 tests for C2
 ├── scripts/
-│   └── train_model.py              # Standalone model training script
+│   ├── train_model.py              # Standalone model training script
+│   └── evaluate.py                 # Reproducible evaluation benchmark
 ├── demo.py                         # End-to-end demonstration
 ├── requirements.txt
 ├── .gitignore
@@ -78,17 +81,13 @@ python demo.py
 
 This generates 50 synthetic events (30 benign, 20 attack), classifies them through the edge gateway, forwards suspicious events, and correlates them into incidents with risk scores.
 
-### Expected Output (actual run)
+## Run Evaluation Benchmark
 
+```bash
+python scripts/evaluate.py
 ```
-  Total processed:  50
-  Forwarded:        20
-  Filtered:         30
-  Incidents created: 13
 
-  Highest risk incident: port scan burst from 10.0.0.150 -> 192.168.1.20
-    8 events, risk score 75.0/100, severity CRITICAL
-```
+Runs the held-out standard benchmark and the realistic borderline benchmark (evaluating both classifier diagnostics and gateway routing), auditing correlation edge cases and latency.
 
 ## Run Tests
 
@@ -96,7 +95,7 @@ This generates 50 synthetic events (30 benign, 20 attack), classifies them throu
 python -m pytest tests/ -v
 ```
 
-27 tests covering:
+30 tests covering:
 - Feature extraction (valid, missing, malformed)
 - Benign and suspicious classification
 - Forwarding above attack threshold
@@ -107,8 +106,9 @@ python -m pytest tests/ -v
 - Separation of unrelated events
 - Time window splitting
 - Incident ID uniqueness
-- Deterministic risk scoring
+- Deterministic risk scoring and monotonicity
 - Event ID preservation in incidents
+- Intra-batch and cross-batch event deduplication (idempotency)
 
 ## Key Design Decisions
 

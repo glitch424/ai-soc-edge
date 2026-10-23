@@ -1,0 +1,123 @@
+{
+  "metadata": {
+    "timestamp": "2026-10-23T08:05:42.355305+00:00",
+    "python_version": "3.13.3",
+    "train_samples": 350,
+    "model_type": "DecisionTreeClassifier",
+    "model_max_depth": 2
+  },
+  "standard_test": {
+    "dataset_name": "Standard Synthetic Held-Out",
+    "sample_count": 200,
+    "ground_truth": {
+      "benign": 120,
+      "attack": 80
+    },
+    "classifier_metrics": {
+      "confusion_matrix": {
+        "TN": 120,
+        "FP": 0,
+        "FN": 0,
+        "TP": 80
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0
+    },
+    "gateway_routing": {
+      "total_forwarded": 80,
+      "forwarding_rate": 0.4,
+      "benign_filter_rate": 1.0,
+      "attack_miss_rate": 0.0,
+      "uncertain_events_count": 0,
+      "benign_forwarded_as_false_alarms": 0
+    }
+  },
+  "borderline_test": {
+    "dataset_name": "Borderline / Realistic Scenarios",
+    "sample_count": 200,
+    "ground_truth": {
+      "benign": 100,
+      "attack": 100
+    },
+    "classifier_metrics": {
+      "confusion_matrix": {
+        "TN": 73,
+        "FP": 27,
+        "FN": 0,
+        "TP": 100
+      },
+      "precision": 0.7874015748031497,
+      "recall": 1.0,
+      "f1_score": 0.8810572687224669
+    },
+    "gateway_routing": {
+      "total_forwarded": 127,
+      "forwarding_rate": 0.635,
+      "benign_filter_rate": 0.73,
+      "attack_miss_rate": 0.0,
+      "uncertain_events_count": 0,
+      "benign_forwarded_as_false_alarms": 27
+    }
+  },
+  "correlation_audit": {
+    "total_forwarded": 20,
+    "total_incidents": 13,
+    "single_event_incidents_count": 12,
+    "single_event_incidents_ratio": 0.9230769230769231,
+    "multi_event_incidents_count": 1,
+    "multi_event_incidents_ratio": 0.07692307692307693,
+    "multi_event_details": [
+      {
+        "incident_id": "9231eff6-6160-4977-abc3-bbb801b09ebc",
+        "event_count": 8,
+        "src_ips": [
+          "10.0.0.150"
+        ],
+        "dst_ips": [
+          "192.168.1.20"
+        ],
+        "severity": "critical",
+        "risk_score": 75.0
+      }
+    ],
+    "edge_case_verification": {
+      "overlapping_time_different_ip_separated": true,
+      "outside_time_window_split": true,
+      "duplicate_events_received_behavior": {
+        "duplicate_in_incident_count": 1,
+        "is_intra_batch_deduplicated": true,
+        "is_cross_batch_deduplicated": true,
+        "total_duplicates_dropped": 2,
+        "note": "Engine successfully deduplicates identical event_ids intra-batch and cross-batch, preventing duplicate inflation."
+      }
+    }
+  },
+  "performance": {
+    "sample_count": 1000,
+    "hardware_environment": {
+      "platform": "win32",
+      "python_version": "3.13.3",
+      "device": "Laptop Host (x86_64 Intel64 16-core, Windows 11)",
+      "disclaimer": "All measurements conducted on development laptop. Raspberry Pi 4 benchmarks are PLANNED."
+    },
+    "classifier_predict_us": {
+      "mean": 122.4982,
+      "median": 115.6,
+      "p95": 152.57499999999993,
+      "p99": 251.52999999999997,
+      "min": 110.8,
+      "max": 545.4,
+      "std": 29.602339379853074
+    },
+    "gateway_full_process_us": {
+      "mean": 156.6393,
+      "median": 137.7,
+      "p95": 273.25499999999994,
+      "min": 129.4,
+      "max": 758.5
+    },
+    "batch_100_pipeline_ms": 15.829600000870414,
+    "throughput_events_per_sec": 6317.27902123246
+  }
+}

@@ -256,3 +256,49 @@ class TestCorrelationStats:
         assert stats["events_received"] == 3
         assert stats["incidents_created"] == 2
 
+
+# ---------------------------------------------------------------------------
+# Test: Deduplication and Edge Cases
+# ---------------------------------------------------------------------------
+
+class TestDeduplicationAndEdgeCases:
+    def test_duplicate_events_deduplicated(self):
+        """Duplicate event_ids within the same batch must be dropped."""
+        ev = _make_event(src_ip="10.0.0.1", dst_ip="192.168.1.1")
+        # Submit the exact same event twice in one call
+        engine = CorrelationEngine()
+        incidents = engine.correlate([ev, ev])
+
+        assert len(incidents) == 1
+        assert incidents[0].event_count == 1
+        assert len(incidents[0].event_ids) == 1
+        assert engine.get_stats()["duplicates_dropped"] == 1
+
+    def test_cross_batch_duplicate_deduplication(self):
+        """Duplicate event_ids sent across separate batch calls must also be dropped."""
+        ev = _make_event(src_ip="10.0.0.1", dst_ip="192.168.1.1")
+        engine = CorrelationEngine()
+        inc1 = engine.correlate([ev])
+        inc2 = engine.correlate([ev])  # retransmitted in a second batch
+
+        assert len(inc1) == 1
+        assert len(inc2) == 0  # second batch should not create a duplicate incident
+        assert engine.get_stats()["duplicates_dropped"] == 1
+
+    def test_risk_monotonicity_with_event_count(self):
+        """Higher event count for identical patterns must yield equal or higher risk score."""
+        base_time = datetime(2026, 10, 23, 10, 0, 0, tzinfo=timezone.utc)
+        ev_1 = [_make_event(src_ip="10.0.0.5", dst_ip="192.168.1.50")]
+        ev_5 = [
+            _make_event(
+                src_ip="10.0.0.5",
+                dst_ip="192.168.1.50",
+                timestamp=(base_time + timedelta(seconds=i * 5)).isoformat(),
+            )
+            for i in range(5)
+        ]
+        r1 = compute_risk(ev_1)
+        r5 = compute_risk(ev_5)
+        assert r5["risk_score"] > r1["risk_score"]
+
+

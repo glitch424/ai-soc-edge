@@ -69,12 +69,20 @@ class CorrelationEngine:
         self.stats = {
             "events_received": 0,
             "events_correlated": 0,
+            "duplicates_dropped": 0,
             "incidents_created": 0,
         }
+        # Maintain seen event IDs on the engine instance for cross-batch idempotency
+        self._seen_event_ids: set[str] = set()
 
     def correlate(self, events: list[EdgeEvent]) -> list[CorrelatedIncident]:
         """
         Correlate a batch of forwarded edge events into incidents.
+
+        Idempotency:
+          Incoming events are deduplicated by `event_id` before grouping.
+          This ensures that edge retries or retransmissions across batches do not
+          artificially inflate incident event counts or distort risk scores.
 
         Args:
             events: list of EdgeEvent objects (should be forwarded=True).
@@ -89,9 +97,19 @@ class CorrelationEngine:
         if not forwarded:
             return []
 
+        # Step 0: Deduplicate by event_id across batches to ensure idempotent ingestion
+        deduped_forwarded: list[EdgeEvent] = []
+        for event in forwarded:
+            if event.event_id not in self._seen_event_ids:
+                self._seen_event_ids.add(event.event_id)
+                deduped_forwarded.append(event)
+            else:
+                self.stats["duplicates_dropped"] += 1
+                logger.warning("Duplicate event_id %s dropped to ensure idempotency", event.event_id)
+
         # Step 1: Group by (src_ip, dst_ip)
         groups: dict[tuple[str, str], list[EdgeEvent]] = {}
-        for event in forwarded:
+        for event in deduped_forwarded:
             key = (event.src_ip, event.dst_ip)
             groups.setdefault(key, []).append(event)
 
